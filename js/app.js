@@ -3,6 +3,7 @@
   const ZW = window.ZW;
   const $ = (id) => document.getElementById(id);
   let lastChart = null;
+  ZW.getChart = () => lastChart;   // 給 AI 模組取用目前命盤
 
   /* 填入選項;selected 不存在時依序嘗試「去掉閏月標記」、第一項 */
   function fill(sel, items, selected) {
@@ -81,6 +82,7 @@
       day: parseInt($("birthDay").value, 10),
       hour: sc === "L" ? 0 : parseInt(sc, 10), // 注意:子時 = 0,不可用 || 取預設值
       lateZi: sc === "L",
+      minorBright: $("minorBright").checked,
       flowDate
     };
   }
@@ -104,8 +106,8 @@
   function setup() {
     const t = todayParts();
     $("flowDate").value = `${t.year}-${pad(t.month)}-${pad(t.day)}`;
- 
-    initYear(1981); initMonth(1); initDay(1); initShichen("0");
+    // 預設帶入「科技紫微網」範例盤(1981/5/28 子時 男),方便對照
+    initYear(1981); initMonth(5); initDay(28); initShichen("0");
     $("calType").addEventListener("change", onCalTypeChange);
     $("birthYear").addEventListener("change", () => { const m = $("birthMonth").value, d = $("birthDay").value; initMonth(m); initDay(d); });
     $("birthMonth").addEventListener("change", () => initDay($("birthDay").value));

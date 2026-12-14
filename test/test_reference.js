@@ -6,7 +6,7 @@ const vm = require("vm");
 const ctx = { console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ["data.js", "lunar_table.js", "lunar.js", "engine.js", "reading_data.js", "scoring.js", "reading.js", "export.js", "render_reading.js"]) {
+for (const f of ["data.js", "brightness_minor.js", "lunar_table.js", "lunar.js", "engine.js", "reading_data.js", "scoring.js", "reading.js", "export.js", "render_reading.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), ctx, { filename: f });
 }
 const ZW = ctx.ZW;
@@ -81,7 +81,7 @@ eq("農曆輸入換算國曆", [viaLunar.birthSolar.year, viaLunar.birthSolar.mo
 
 /* ---- 晚子時按次日安星 ---- */
 const late = ZW.computeChart({ gender: "男", calType: "solar", year: 1981, month: 5, day: 27, hour: 0, lateZi: true });
-eq("晚子時(5/27 23:30) = 5/28 子時", [late.lunar.day, late.mingIdx, late.ziweiIdx], [25, chart.mingIdx, chart.ziweiIdx]);
+eq("晚子時(5/27 23:30) = 5/28 子時(日數取次日)", [late.lunar.day, late.starDay, late.mingIdx, late.ziweiIdx], [24, 25, chart.mingIdx, chart.ziweiIdx]);
 
 /* ---- 五行局表(甲子年 命宮丙寅 = 火六局) ---- */
 const jiazi = ZW.computeChart({ gender: "男", calType: "solar", year: 1984, month: 3, day: 1, hour: 2 });
@@ -130,6 +130,33 @@ eq("解說區無「讀盤順序」", fakeBox.innerHTML.includes("讀盤順序"),
 eq("解說區有吉凶☆", fakeBox.innerHTML.includes("sc-good") && fakeBox.innerHTML.includes("☆"), true);
 
 eq("解說區有本命四化與吉凶表示", fakeBox.innerHTML.includes("本命四化") && fakeBox.innerHTML.includes("吉凶表示") && fakeBox.innerHTML.includes("sc-table"), true);
+
+
+/* ---- 新案:1975/5/28 戌時 男(與 iztro 獨立排盤逐宮核對過) ---- */
+const c75 = ZW.computeChart({ name: "案例二", gender: "男", calType: "solar", year: 1975, month: 5, day: 28, hour: 10, flowDate: { year: 2026, month: 10, day: 28 } });
+eq("1975 陰曆", [c75.lunar.year, c75.lunar.month, c75.lunar.day], [1975, 4, 18]);
+eq("1975 陰男/局/命宮/身宮", [c75.yinyang, c75.bureauName, ZW.branches[c75.mingIdx], ZW.branches[c75.shenIdx]], ["陰男", "木三局", "未", "卯"]);
+eq("1975 四化", c75.siHua.map((x) => x.star + x.hua), ["天機化祿", "天梁化權", "紫微化科", "太陰化忌"]);
+const main75 = {};
+c75.cells.forEach((c) => (main75[ZW.branches[c.branch]] = c.left.filter((x) => x.kind === "main").map((x) => x.text).sort().join(" ")));
+eq("1975 十四主星與亮度", main75, { 子: "巨門.旺", 丑: "天相.廟", 寅: "天同.利 天梁.廟權", 卯: "七殺.旺 武曲.利", 辰: "太陽.旺", 巳: "", 午: "天機.廟祿", 未: "破軍.旺 紫微.廟科", 申: "", 酉: "天府.旺", 戌: "太陰.旺忌", 亥: "廉貞.陷 貪狼.陷" });
+eq("1975 大限(逆行)", c75.cells.map((c) => c.limit), ["73 - 82", "63 - 72", "53 - 62", "43 - 52", "33 - 42", "23 - 32", "13 - 22", "3 - 12", "113 - 122", "103 - 112", "93 - 102", "83 - 92"]);
+eq("1975 流運宮位(2026/10/28)", [ZW.branches[c75.flow.bigIdx], ZW.branches[c75.flow.yearIdx], ZW.branches[c75.flow.smallIdx], ZW.branches[c75.flow.monthIdx], ZW.branches[c75.flow.dayIdx]], ["卯", "午", "辰", "酉", "卯"]);
+
+/* ---- 甲級廟旺表(紫微人生 PDF)抽查:太陽/武曲/廉貞/文昌/擎羊 ---- */
+const BR = (st, br) => ZW.getBrightness(st, ZW.branches.indexOf(br));
+eq("甲級表抽查", [BR("太陽", "卯"), BR("太陽", "丑"), BR("武曲", "子"), BR("廉貞", "巳"), BR("文昌", "戌"), BR("擎羊", "辰"), BR("鈴星", "寅"), BR("祿存", "亥")], ["廟", "不", "旺", "陷", "陷", "廟", "廟", "廟"]);
+
+/* ---- 乙級星廟平陷(選用,預設關閉) ---- */
+const hasBright = (ch, name) => { const x = ch.cells.flatMap((c) => [...c.left, ...c.right]).find((s) => s.name === name); return x ? x.bright : null; };
+eq("預設不顯示乙級星廟平陷", hasBright(chart, "天刑"), "");
+const mb = ZW.computeChart({ gender: "男", calType: "solar", year: 1981, month: 5, day: 28, hour: 0, minorBright: true });
+eq("開啟後 天刑(子)=平、天福(巳)=廟、天虛(卯)=廟、天馬(亥)=平、解神(戌)=廟、紅鸞(午)=表中未列", ["天刑", "天福", "天虛", "天馬", "解神", "紅鸞"].map((n) => hasBright(mb, n)), ["平", "廟", "廟", "平", "廟", ""]);
+eq("乙級表不收有歧義的空/劫", [ZW.minorBrightness["地空"], ZW.minorBrightness["地劫"], ZW.minorBrightness["天空"]], [undefined, undefined, undefined]);
+
+/* ---- 晚子時規則:月看出生當天、日數看次日;日系雜曜為出生日數+1(與 iztro、suanming.io 一致) ---- */
+const eomLate = ZW.computeChart({ gender: "男", calType: "lunar", year: 1981, month: 4, leap: false, day: 29, hour: 0, lateZi: true });
+eq("晚子時 農曆四月廿九:月仍為四月", [eomLate.starMonth, eomLate.lunar.month], [4, 4]);
 
 console.log(`\n通過 ${pass} 項,失敗 ${fail} 項`);
 process.exit(fail ? 1 : 0);

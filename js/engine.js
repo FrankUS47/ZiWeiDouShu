@@ -39,13 +39,16 @@
       ? ZW.lunarToSolar(opts.year, opts.month, opts.leap, opts.day)
       : { year: opts.year, month: opts.month, day: opts.day };
     if (!birthSolar) throw new Error("無法換算該日期,請重新選擇。");
+    /* 晚子時(23:00~24:00):年、月(含閏月判斷)依出生當天的農曆,
+       只有「日」改用次日的農曆日安星(日系星曜隨之順推一位),與 suanming.io、iztro 一致。 */
     const calcSolar = opts.lateZi ? ZW.addDays(birthSolar, 1) : birthSolar;
-    const lunar = ZW.solarToLunar(calcSolar.year, calcSolar.month, calcSolar.day);
-    if (!lunar) throw new Error("日期超出可換算範圍(1900~2030)。");
+    const lunar = ZW.solarToLunar(birthSolar.year, birthSolar.month, birthSolar.day);
+    const nextLunar = opts.lateZi ? ZW.solarToLunar(calcSolar.year, calcSolar.month, calcSolar.day) : lunar;
+    if (!lunar || !nextLunar) throw new Error("日期超出可換算範圍(1900~2030)。");
 
-    const year = lunar.year, D = lunar.day;
+    const year = lunar.year, D = nextLunar.day;
     let M = lunar.month;
-    if (lunar.leap && D > 15) M = M % 12 + 1; // 閏月:上半月按本月,十六日起按次月
+    if (lunar.leap && lunar.day > 15) M = M % 12 + 1; // 閏月:上半月按本月,十六日起按次月
     const yearStemIdx = mod(year - 4, 10), yearBranchIdx = mod(year - 4, 12);
     const yb = yearBranchIdx;
     const yearGanZhi = ZW.ganZhiOfYear(year);
@@ -107,10 +110,13 @@
     put(YINSHA[M - 1], "right", "陰煞");
     put(6 + H, "right", "台輔");
     put(2 + H, "right", "封誥");
-    put(zuofu + D - 1, "right", "三台");
-    put(youbi - (D - 1), "right", "八座");
-    put(wenchang + D - 2, "right", "恩光");
-    put(wenqu + D - 2, "right", "天貴");
+    /* 日系雜曜:晚子時為「出生日數順推一位」(月底時為 30→31,不會跳回初一);
+       紫微星系與五行局則按次日農曆日 */
+    const Dd = opts.lateZi ? lunar.day + 1 : D;
+    put(zuofu + Dd - 1, "right", "三台");
+    put(youbi - (Dd - 1), "right", "八座");
+    put(wenchang + Dd - 2, "right", "恩光");
+    put(wenqu + Dd - 2, "right", "天貴");
     put(3 - yb, "right", "紅鸞"); put(3 - yb + 6, "right", "天喜");
     const g = Math.floor(mod(yb + 1, 12) / 3);
     put(GUCHEN[g], "right", "孤辰"); put(GUASU[g], "right", "寡宿");
@@ -140,7 +146,7 @@
       c.left.sort((a, z) => order(ZW.mainStars.concat(ZW.auxStars), a.name) - order(ZW.mainStars.concat(ZW.auxStars), z.name));
       c.right.sort((a, z) => order(ZW.minorOrder, a.name) - order(ZW.minorOrder, z.name));
       [...c.left, ...c.right].forEach((s) => {
-        s.bright = ZW.getBrightness(s.name, b) || "";
+        s.bright = ZW.getBrightness(s.name, b) || (opts.minorBright ? ZW.getMinorBrightness(s.name, b) : "") || "";
         s.sihua = sihuaOf[s.name] || "";
         s.kind = ZW.mainStars.includes(s.name) ? "main" : ZW.goodStars.includes(s.name) ? "good" : ZW.badStars.includes(s.name) ? "bad" : "minor";
         s.text = s.name + (s.bright || s.sihua ? "." + s.bright + s.sihua : "");
@@ -212,7 +218,7 @@
       name: opts.name || "命主", gender, yinyang: (yearStemIdx % 2 === 0 ? "陽" : "陰") + gender,
       zodiac: ZW.zodiac[yb], forward, yearStem: stems[yearStemIdx],
       dirText: forward ? "順行" : "逆行",
-      bureauName, bureauNum, birthSolar, calcSolar, lunar, lunarText, yearGanZhi,
+      bureauName, bureauNum, birthSolar, calcSolar, lunar, starDay: D, starMonth: M, lunarText, yearGanZhi,
       lateZi: !!opts.lateZi, hour: H, hourName: opts.lateZi ? "晚子時" : hourName,
       mingIdx, shenIdx, mingzhu: MINGZHU[mingIdx], shenzhu: SHENZHU[yb % 6],
       ziweiIdx, palaceStems, cells, siHua: siHuaRow.map((s, i) => ({ star: s, hua: "化" + ZW.siHuaNames[i] })),

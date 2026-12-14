@@ -38,14 +38,32 @@
     return L.join("\n");
   };
 
-  ZW.downloadText = function (chart, mode) {
-    const blob = new Blob([ZW.buildTextExport(chart, mode)], { type: "text/plain;charset=utf-8" });
+  ZW.exportFileName = (chart, mode) => `${chart.name}_紫微命盤_${mode === "stars" ? "星曜" : "全資訊"}.txt`;
+
+  /* 手機:跳出系統「分享/儲存到檔案」面板;電腦或不支援時:直接下載。回傳 Promise<"shared"|"downloaded"|"cancelled"> */
+  ZW.downloadText = async function (chart, mode) {
+    const text = ZW.buildTextExport(chart, mode);
+    const name = ZW.exportFileName(chart, mode);
+    try {
+      if (navigator.canShare && typeof File === "function") {
+        const file = new File([text], name, { type: "text/plain" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: name });
+          return "shared";
+        }
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return "cancelled"; // 使用者自己關掉面板
+      /* 其他錯誤:退回下載 */
+    }
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${chart.name}_紫微命盤_${mode === "stars" ? "星曜" : "全資訊"}.txt`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return "downloaded";
   };
 })(typeof window !== "undefined" ? window : globalThis);

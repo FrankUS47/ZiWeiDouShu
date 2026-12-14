@@ -73,8 +73,9 @@
       const div = document.createElement("div");
       const mk = chart.cells[pos.b].marks;
       div.className = "palace-cell" + (mk.includes("大限") ? " is-daxian" : "") + (mk.includes("流年") ? " is-liunian" : "");
-      div.style.gridRow = pos.r;
-      div.style.gridColumn = pos.c;
+      div.style.setProperty("--r", pos.r);   // 電腦/平板:4x4 傳統盤面
+      div.style.setProperty("--c", pos.c);
+      div.style.setProperty("--o", ZW.mod(chart.mingIdx - pos.b, 12)); // 手機:由命宮起依序排列
       div.innerHTML = cellHtml(chart.cells[pos.b]);
       board.appendChild(div);
     });
